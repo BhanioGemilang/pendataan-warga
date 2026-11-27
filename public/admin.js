@@ -117,7 +117,7 @@
         `<option value="${s}" ${r.status === s ? 'selected' : ''}>${{ pending: '⏳ Menunggu', verified: '✅ Verified', rejected: '❌ Ditolak' }[s]}</option>`).join('')}</select>`],
       ['Catatan', (r) => `<span class="hint">${esc(r.catatan || '')}</span>`],
       ['', (r) => `<div class="actions">
-        <button class="btn ghost sm" data-note="${r.id}" title="Catatan untuk user">📝</button>
+        <button class="btn ghost sm" data-note="${r.id}" title="Review: keputusan & catatan untuk user">📝</button>
         ${r.status !== 'pending' ? `<button class="btn ghost sm" data-notify="${r.id}" title="Kirim ulang notifikasi status ke Discord user">🔔</button>` : ''}
         <button class="btn ghost sm" data-copy="${r.id}" title="Salin format laporan">📋</button>
         <button class="btn danger sm" data-del="${r.id}" title="Hapus">🗑</button></div>`],
@@ -174,20 +174,117 @@
   $('#periode').addEventListener('change', loadTable);
   $('#refresh').addEventListener('click', refresh);
 
+  // ───────── Form review: keputusan (diterima / ditolak) + catatan untuk user ─────────
+  const STATUS_TXT = { pending: '⏳ Menunggu', verified: '✅ Diterima', rejected: '❌ Ditolak' };
+  const PRESET_TOLAK = [
+    'Foto tidak jelas / tidak terbaca.',
+    'Foto tidak sesuai dengan contoh.',
+    'Citizen ID tidak sesuai.',
+    'Nama IC tidak sesuai.',
+    'Data tidak sesuai dengan yang ada di kota.',
+    'Data dobel / sudah pernah dikirim.',
+  ];
+  const revForm = $('#revForm');
+  const revNote = $('#revNote');
+  let revRow = null;
+
+  function revError(msg) {
+    $('#revErr').textContent = msg;
+    $('#revErr').classList.toggle('hidden', !msg);
+    revNote.classList.toggle('invalid', !!msg && revForm.status.value === 'rejected');
+  }
+  const revCount = () => { $('#revCount').textContent = `${revNote.value.length}/300`; };
+
+  function revUpdate() {
+    const st = revForm.status.value;
+    const tolak = st === 'rejected';
+    const terima = st === 'verified';
+    const changed = st !== revRow.status;
+    $('#revPresetsWrap').classList.toggle('hidden', !tolak);
+    $('#revNoteLabel').textContent = tolak ? 'Alasan penolakan' : 'Catatan untuk user';
+    $('#revNoteReq').classList.toggle('hidden', !tolak);
+    revNote.placeholder = tolak
+      ? 'Jelaskan kenapa data ditolak dan apa yang harus diperbaiki...'
+      : terima ? 'Opsional, contoh: Data sudah sesuai, terima kasih.' : 'Opsional';
+    let hint = tolak ? 'Wajib diisi. Dikirim ke DM user & tampil di riwayatnya.'
+      : terima ? 'Opsional. Tampil di riwayat user & ikut dikirim di DM.' : 'Opsional. Tampil di riwayat user.';
+    if (!changed && (tolak || terima)) hint += ' Status tidak berubah, jadi DM tidak dikirim ulang (pakai 🔔 untuk kirim ulang).';
+    $('#revNoteHint').textContent = hint;
+    $('#revNotifyWrap').classList.toggle('hidden', !(changed && (tolak || terima)));
+    $('#revNotifyHint').textContent = tolak ? 'Jika DM user tertutup, notifikasi dialihkan ke channel cadangan (jika diatur).' : '';
+    const btn = $('#revSubmit');
+    btn.textContent = terima ? '✅ Simpan & Terima' : tolak ? '❌ Simpan & Tolak' : 'Simpan';
+    btn.className = 'btn' + (terima ? ' ok' : tolak ? ' danger' : '');
+    revError('');
+  }
+
+  function openReview(r, status) {
+    if (!r) return;
+    revRow = r;
+    const k = kat();
+    const items = [
+      ['Data', `#${r.id} · ${k.icon} ${k.short} · ${r.periode}`],
+      ['Citizen ID', r.citizen_id],
+      ['Nama IC', r.nama_ic],
+      ...k.fields.map((f) => [f.label, r.data[f.key]]),
+      ['Discord', `${r.discord_name || r.discord_username} (@${r.discord_username})`],
+      ['Status saat ini', STATUS_TXT[r.status]],
+    ];
+    $('#revSummary').innerHTML = items.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b || '-')}</dd>`).join('');
+    $('#revTitle').textContent = `📝 Review Data #${r.id}`;
+    $('#revPresets').innerHTML = PRESET_TOLAK.map((p) => `<button type="button" data-preset="${esc(p)}">${esc(p)}</button>`).join('');
+    revForm.reset();
+    revForm.status.value = status;
+    // Catatan lama hanya diisi ulang jika status tidak berubah (agar alasan tolak lama tidak terbawa saat diterima)
+    revNote.value = status === r.status ? (r.catatan || '') : '';
+    revCount();
+    revUpdate();
+    $('#revModal').classList.remove('hidden');
+    setTimeout(() => revNote.focus(), 50);
+  }
+  function closeReview() { $('#revModal').classList.add('hidden'); revRow = null; }
+
+  revForm.addEventListener('change', (e) => { if (e.target.name === 'status') revUpdate(); });
+  revNote.addEventListener('input', () => { revCount(); revError(''); });
+  $('#revPresets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-preset]');
+    if (!b) return;
+    const cur = revNote.value.trim();
+    if (!cur.includes(b.dataset.preset)) revNote.value = ((cur ? cur + ' ' : '') + b.dataset.preset).slice(0, 300);
+    revCount(); revError(''); revNote.focus();
+  });
+  $('#revCancel').addEventListener('click', closeReview);
+  $('#revModal').addEventListener('click', (e) => e.target.id === 'revModal' && closeReview());
+  revForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const st = revForm.status.value;
+    const catatan = revNote.value.trim();
+    if (!st) return revError('Pilih keputusan terlebih dahulu.');
+    if (st === 'rejected' && !catatan) { revNote.focus(); return revError('Alasan penolakan wajib diisi.'); }
+    const changed = st !== revRow.status;
+    const btn = $('#revSubmit');
+    btn.disabled = true;
+    try {
+      const res = await api(`/api/admin/item/${revRow.id}`, { method: 'PATCH', json: { status: st, catatan, notify: revForm.notify.checked } });
+      closeReview();
+      notifToast(changed ? `Status diubah ke ${STATUS_TXT[st]}` : 'Catatan disimpan', res.notif);
+      refresh();
+    } catch (err) { if (err.message !== 'auth') revError(err.message); }
+    finally { btn.disabled = false; }
+  });
+
+  // Dropdown status di tabel: Diterima / Ditolak wajib lewat form review
   document.addEventListener('change', async (e) => {
     const sel = e.target.closest('[data-status]');
     if (!sel) return;
     const r = rows.find((x) => String(x.id) === sel.dataset.status);
-    const body = { status: sel.value };
-    if (sel.value === 'rejected') {
-      const alasan = prompt('Alasan penolakan (dikirim ke DM Discord user & terlihat di riwayatnya):', r?.catatan || '');
-      if (alasan === null) { if (r) sel.value = r.status; return; }
-      body.catatan = alasan;
-    }
+    const target = sel.value;
+    if (r) sel.value = r.status; // status baru baru tersimpan setelah form disimpan
+    if (target === 'verified' || target === 'rejected') return openReview(r, target);
     sel.disabled = true;
     try {
-      const res = await api(`/api/admin/item/${sel.dataset.status}`, { method: 'PATCH', json: body });
-      notifToast('Status diperbarui', res.notif);
+      await api(`/api/admin/item/${sel.dataset.status}`, { method: 'PATCH', json: { status: target } });
+      toast(`Status diubah ke ${STATUS_TXT[target]}`);
       refresh();
     } catch (err) { toast(err.message); loadTable(); }
   });
@@ -219,11 +316,7 @@
     const note = t.closest('[data-note]');
     if (note) {
       const r = rows.find((x) => String(x.id) === note.dataset.note);
-      const catatan = prompt('Catatan admin (akan terlihat oleh user):', r?.catatan || '');
-      if (catatan === null) return;
-      try { await api(`/api/admin/item/${r.id}`, { method: 'PATCH', json: { status: r.status, catatan } }); toast('Catatan disimpan'); loadTable(); }
-      catch (err) { toast(err.message); }
-      return;
+      return openReview(r, r.status);
     }
 
     const ntf = t.closest('[data-notify]');
@@ -247,7 +340,7 @@
     }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { $('#modal').classList.add('hidden'); $('#setModal').classList.add('hidden'); }
+    if (e.key === 'Escape') { $('#modal').classList.add('hidden'); $('#setModal').classList.add('hidden'); closeReview(); }
   });
 
   (async () => {
@@ -262,6 +355,6 @@
     tab = KAT[0].key;
     renderTabs();
     await refresh();
-    setInterval(() => { if (!document.hidden && $('#setModal').classList.contains('hidden')) { reloadKat().then(refresh); } }, 30000);
+    setInterval(() => { if (!document.hidden && $('#setModal').classList.contains('hidden') && $('#revModal').classList.contains('hidden')) { reloadKat().then(refresh); } }, 30000);
   })();
 })();

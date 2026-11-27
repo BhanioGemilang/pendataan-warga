@@ -45,7 +45,12 @@ Login OAuth tidak bisa mengirim DM, jadi dipakai **bot** (boleh di aplikasi Disc
    Untuk user yang DM-nya tertutup, isi `DISCORD_REJECT_CHANNEL_ID` (ID channel) — bot akan mention user di channel itu
    (hanya alasan penolakan, tanpa Citizen ID/data lain).
 
-Cara pakai: di dashboard admin ubah status ke **✅ Verified** (DM langsung terkirim) atau **❌ Ditolak** (isi alasan dulu, lalu DM terkirim). Admin melihat apakah DM berhasil.
+Cara pakai: di dashboard admin pilih **✅ Verified** atau **❌ Ditolak** di kolom status (atau klik 📝), lalu muncul **form review**:
+- Ringkasan data user, pilihan keputusan (Menunggu / Diterima / Ditolak).
+- **Alasan penolakan wajib diisi** (ada tombol alasan cepat). Catatan untuk data diterima opsional dan ikut dikirim di DM.
+- Centang/hapus centang **Kirim notifikasi DM Discord ke user**.
+
+Status baru tersimpan setelah form disimpan. Admin melihat apakah DM berhasil.
 DM hanya dikirim saat status *berubah* menjadi Verified / Ditolak. Untuk mengirim ulang, klik tombol 🔔 di baris data tersebut.
 Channel cadangan (`DISCORD_REJECT_CHANNEL_ID`) hanya dipakai untuk penolakan.
 

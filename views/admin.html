@@ -84,6 +84,42 @@
     </form>
   </div>
 
+  <!-- Modal review: keputusan + catatan untuk user -->
+  <div id="revModal" class="modal form-modal hidden">
+    <form class="modal-box" id="revForm" novalidate>
+      <h3 id="revTitle">Review Data</h3>
+      <div class="rev-summary" id="revSummary"></div>
+      <div class="grid">
+        <div class="full">
+          <label>Keputusan <span class="req">*</span></label>
+          <div class="radio-row rev-choice">
+            <label class="rc-pending"><input type="radio" name="status" value="pending" /><span>⏳ Menunggu</span></label>
+            <label class="rc-ok"><input type="radio" name="status" value="verified" /><span>✅ Diterima</span></label>
+            <label class="rc-err"><input type="radio" name="status" value="rejected" /><span>❌ Ditolak</span></label>
+          </div>
+        </div>
+        <div class="full hidden" id="revPresetsWrap">
+          <label>Alasan cepat <span class="hint" style="font-weight:400">(klik untuk menambahkan)</span></label>
+          <div class="presets" id="revPresets"></div>
+        </div>
+        <div class="full">
+          <label for="revNote"><span id="revNoteLabel">Catatan untuk user</span> <span class="req hidden" id="revNoteReq">*</span></label>
+          <textarea id="revNote" name="catatan" rows="4" maxlength="300"></textarea>
+          <div class="rev-foot"><span class="hint" id="revNoteHint"></span><span class="hint" id="revCount">0/300</span></div>
+          <div class="field-err hidden" id="revErr"></div>
+        </div>
+        <div class="full" id="revNotifyWrap">
+          <label class="switch"><input type="checkbox" name="notify" checked /> Kirim notifikasi DM Discord ke user</label>
+          <div class="hint" id="revNotifyHint"></div>
+        </div>
+        <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
+          <button type="button" class="btn ghost" id="revCancel">Batal</button>
+          <button type="submit" class="btn" id="revSubmit">Simpan</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
   <script src="/admin.js"></script>
 </body>
 </html>

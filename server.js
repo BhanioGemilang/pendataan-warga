@@ -372,6 +372,7 @@ function statusEmbed(r, withData) {
   }
   if (ok) {
     fields.push({ name: 'Status', value: '✅ Data kamu sudah tercatat dan terverifikasi. Tidak perlu melakukan apa-apa lagi.' });
+    if (r.catatan) fields.push({ name: '📝 Catatan Admin', value: String(r.catatan).slice(0, 1024) });
   } else {
     fields.push({ name: '📝 Alasan Penolakan', value: String(r.catatan || 'Tidak ada catatan dari admin.').slice(0, 1024) });
     const masihBuka = openState(getSetting(r.kategori)) === 'open';
@@ -553,14 +554,18 @@ app.patch('/api/admin/item/:id', requireAdmin, async (req, res, next) => {
     const status = clean(req.body?.status, 16);
     if (!STATUS.includes(status)) return res.status(400).json({ error: 'Status tidak valid.' });
     const catatan = req.body?.catatan === undefined ? null : clean(req.body.catatan, 300);
-    const prev = db.prepare('SELECT status FROM submissions WHERE id = ?').get(id);
+    const notify = req.body?.notify !== false; // default: kirim DM
+    const prev = db.prepare('SELECT status, catatan FROM submissions WHERE id = ?').get(id);
     if (!prev) return res.status(404).json({ error: 'Data tidak ditemukan.' });
+    if (status === 'rejected' && !(catatan ?? prev.catatan ?? '').trim()) {
+      return res.status(400).json({ error: 'Alasan penolakan wajib diisi.' });
+    }
     db.prepare(
       "UPDATE submissions SET status = ?, catatan = COALESCE(?, catatan), updated_at = datetime('now') WHERE id = ?"
     ).run(status, catatan, id);
-    // Kirim DM hanya saat status BERUBAH menjadi verified / ditolak
+    // Kirim DM hanya saat status BERUBAH menjadi verified / ditolak (dan admin tidak mematikannya)
     let notif;
-    if (NOTIFY_STATUS.includes(status) && prev.status !== status) {
+    if (notify && NOTIFY_STATUS.includes(status) && prev.status !== status) {
       notif = await notifyStatus(db.prepare('SELECT * FROM submissions WHERE id = ?').get(id));
     }
     res.json({ ok: true, notif });
