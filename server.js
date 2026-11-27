@@ -186,6 +186,17 @@ function requireAdmin(req, res, next) {
   if (!isAdmin(req)) return res.status(403).json({ error: 'Kamu bukan admin.' });
   next();
 }
+// Username / display name Discord bisa diganti user, tetapi Discord ID tidak pernah berubah.
+// Perbarui nama di semua data milik ID tersebut agar dashboard & Excel selalu menampilkan nama terbaru.
+function syncDiscordProfile(id, username, name) {
+  if (!id || !username) return 0;
+  const info = db.prepare(
+    'UPDATE submissions SET discord_username = ?, discord_name = ? WHERE discord_id = ? AND (discord_username IS NOT ? OR discord_name IS NOT ?)'
+  ).run(username, name, id, username, name);
+  const n = Number(info.changes);
+  if (n) console.log(`[Profil] nama Discord ${id} diperbarui → @${username} (${name}) di ${n} data`);
+  return n;
+}
 function avatarUrl(u) {
   if (u.avatar) return `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128`;
   let idx = 0;
@@ -241,6 +252,7 @@ app.get('/auth/discord/callback', async (req, res) => {
       }
     }
     req.session.user = { id: me.id, username: me.username, name: me.global_name || me.username, avatar: me.avatar || null };
+    syncDiscordProfile(me.id, me.username, req.session.user.name);
     res.redirect('/');
   } catch (e) {
     console.error('[OAuth] gagal:', e.message);
@@ -254,6 +266,7 @@ if (DEV_LOGIN) {
     const id = String(req.query.id || '100000000000000001').slice(0, 20);
     const name = String(req.query.name || 'DevUser').slice(0, 32);
     req.session.user = { id, username: name.toLowerCase(), name, avatar: null };
+    syncDiscordProfile(id, req.session.user.username, name);
     res.redirect('/');
   });
 }
@@ -401,6 +414,13 @@ async function notifyStatus(raw) {
   if (!NOTIFY_STATUS.includes(r.status)) return { sent: false, reason: 'Status ini tidak dikirimi notifikasi.' };
   try {
     const dm = await discordBot('/users/@me/channels', { recipient_id: r.discord_id });
+    // Respons Discord memuat profil terbaru user → sekalian perbarui nama yang tersimpan
+    const u = dm.recipients?.find((x) => x.id === r.discord_id);
+    if (u?.username) {
+      r.discord_username = u.username;
+      r.discord_name = u.global_name || u.username;
+      syncDiscordProfile(u.id, r.discord_username, r.discord_name);
+    }
     await discordBot(`/channels/${dm.id}/messages`, { embeds: [statusEmbed(r, true)], allowed_mentions: { parse: [] } });
     return { sent: true, via: 'dm' };
   } catch (e) {
