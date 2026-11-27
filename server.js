@@ -21,6 +21,8 @@ const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const ADMIN_IDS = new Set((process.env.ADMIN_DISCORD_IDS || '').split(',').map((s) => s.trim()).filter(Boolean));
 const REQUIRED_GUILD_ID = (process.env.REQUIRED_GUILD_ID || '').trim();
 const WEBHOOK_URL = (process.env.DISCORD_WEBHOOK_URL || '').trim();
+const BOT_TOKEN = (process.env.DISCORD_BOT_TOKEN || '').trim();
+const REJECT_CHANNEL_ID = (process.env.DISCORD_REJECT_CHANNEL_ID || '').trim();
 const DATA_DIR = path.resolve(process.env.DATA_DIR || './data');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB) || 8;
@@ -34,6 +36,7 @@ if (!SESSION_SECRET || SESSION_SECRET.length < 16) {
 }
 if (!CLIENT_ID || !CLIENT_SECRET) console.warn('[WARN] DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET belum diisi — login Discord tidak akan berfungsi.');
 if (ADMIN_IDS.size === 0) console.warn('[WARN] ADMIN_DISCORD_IDS kosong — belum ada yang bisa membuka dashboard admin.');
+if (!BOT_TOKEN) console.warn('[WARN] DISCORD_BOT_TOKEN belum diisi — user tidak akan dapat DM Discord saat datanya ditolak.');
 
 // ───────────────────────── Kategori pendataan ─────────────────────────
 // Citizen ID & Nama IC selalu ada di semua kategori. Tambah kategori baru cukup di sini.
@@ -338,6 +341,80 @@ async function notifyWebhook(kat, row, user) {
   }
 }
 
+// ───────────────────────── Notifikasi penolakan ke user (Bot Discord) ─────────────────────────
+// Kirim DM ke user yang mengisi form saat datanya ditolak admin.
+// Syarat: DISCORD_BOT_TOKEN diisi & bot sudah di-invite ke server yang sama dengan user.
+// Jika DM user tertutup dan DISCORD_REJECT_CHANNEL_ID diisi, notifikasi dikirim ke channel itu sambil mention user.
+async function discordBot(pathname, body) {
+  const r = await fetch(`https://discord.com/api/v10${pathname}`, {
+    method: 'POST',
+    headers: { Authorization: `Bot ${BOT_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = new Error(j.message || `HTTP ${r.status}`);
+    e.code = j.code;
+    throw e;
+  }
+  return j;
+}
+
+function rejectEmbed(r, withData) {
+  const kat = KATEGORI[r.kategori];
+  const fields = [];
+  if (withData) {
+    const list = [['Citizen ID', r.citizen_id], ['Nama IC', r.nama_ic], ...kat.fields.map((f) => [f.label, r.data[f.key]]), ['Periode', r.periode]];
+    for (const [name, value] of list) fields.push({ name, value: String(value || '-').slice(0, 1024), inline: true });
+  }
+  fields.push({ name: '📝 Alasan Penolakan', value: String(r.catatan || 'Tidak ada catatan dari admin.').slice(0, 1024) });
+  const masihBuka = openState(getSetting(r.kategori)) === 'open';
+  fields.push({
+    name: 'Langkah Selanjutnya',
+    value: masihBuka
+      ? `Silakan perbaiki data kamu lalu kirim ulang lewat ${BASE_URL}`
+      : 'Masa pendataan ini sudah ditutup. Hubungi admin jika ada pertanyaan.',
+  });
+  const embed = {
+    title: `❌ ${kat.icon} ${kat.label} — Data #${r.id} Ditolak`,
+    description: `Halo **${r.discord_name || r.discord_username}**, data yang kamu kirim di **${APP_NAME}** ditolak oleh admin.`,
+    color: 0xed4245,
+    fields,
+    footer: { text: APP_NAME },
+    timestamp: new Date().toISOString(),
+  };
+  if (/^https?:\/\//.test(BASE_URL)) embed.url = BASE_URL;
+  return embed;
+}
+
+async function notifyRejected(raw) {
+  if (!BOT_TOKEN) return { sent: false, reason: 'DISCORD_BOT_TOKEN belum diisi di server.' };
+  const r = hydrate(raw);
+  try {
+    const dm = await discordBot('/users/@me/channels', { recipient_id: r.discord_id });
+    await discordBot(`/channels/${dm.id}/messages`, { embeds: [rejectEmbed(r, true)], allowed_mentions: { parse: [] } });
+    return { sent: true, via: 'dm' };
+  } catch (e) {
+    console.warn(`[DM] gagal kirim ke ${r.discord_id} (data #${r.id}):`, e.code || '', e.message);
+    if (REJECT_CHANNEL_ID) {
+      try {
+        await discordBot(`/channels/${REJECT_CHANNEL_ID}/messages`, {
+          content: `<@${r.discord_id}> data kamu ditolak admin. (DM kamu tertutup, jadi notifikasinya dikirim di sini.)`,
+          embeds: [rejectEmbed(r, false)], // data pribadi tidak ditampilkan di channel publik
+          allowed_mentions: { users: [r.discord_id] },
+        });
+        return { sent: true, via: 'channel' };
+      } catch (e2) {
+        console.warn('[DM] fallback channel juga gagal:', e2.code || '', e2.message);
+      }
+    }
+    const reason = e.code === 50007
+      ? 'DM user tertutup atau user tidak satu server dengan bot.'
+      : e.code === 10013 ? 'User Discord tidak ditemukan.' : e.message;
+    return { sent: false, reason };
+  }
+}
+
 // ───────────────────────── API User ─────────────────────────
 app.post('/api/submit/:kategori', requireLogin, loadKategori, (req, res, next) => {
   const state = openState(getSetting(req.kat.key));
@@ -462,15 +539,34 @@ app.get('/api/admin/list/:kategori', requireAdmin, loadKategori, (req, res) => {
   res.json({ rows, periodes });
 });
 
-app.patch('/api/admin/item/:id', requireAdmin, (req, res) => {
-  const status = clean(req.body?.status, 16);
-  if (!STATUS.includes(status)) return res.status(400).json({ error: 'Status tidak valid.' });
-  const catatan = req.body?.catatan === undefined ? null : clean(req.body.catatan, 300);
-  const info = db.prepare(
-    "UPDATE submissions SET status = ?, catatan = COALESCE(?, catatan), updated_at = datetime('now') WHERE id = ?"
-  ).run(status, catatan, Number(req.params.id));
-  if (!info.changes) return res.status(404).json({ error: 'Data tidak ditemukan.' });
-  res.json({ ok: true });
+app.patch('/api/admin/item/:id', requireAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const status = clean(req.body?.status, 16);
+    if (!STATUS.includes(status)) return res.status(400).json({ error: 'Status tidak valid.' });
+    const catatan = req.body?.catatan === undefined ? null : clean(req.body.catatan, 300);
+    const prev = db.prepare('SELECT status FROM submissions WHERE id = ?').get(id);
+    if (!prev) return res.status(404).json({ error: 'Data tidak ditemukan.' });
+    db.prepare(
+      "UPDATE submissions SET status = ?, catatan = COALESCE(?, catatan), updated_at = datetime('now') WHERE id = ?"
+    ).run(status, catatan, id);
+    // Kirim notifikasi Discord hanya saat status BERUBAH menjadi ditolak
+    let notif;
+    if (status === 'rejected' && prev.status !== 'rejected') {
+      notif = await notifyRejected(db.prepare('SELECT * FROM submissions WHERE id = ?').get(id));
+    }
+    res.json({ ok: true, notif });
+  } catch (e) { next(e); }
+});
+
+// Kirim ulang notifikasi penolakan (mis. setelah user membuka DM-nya)
+app.post('/api/admin/item/:id/notify', requireAdmin, async (req, res, next) => {
+  try {
+    const row = db.prepare('SELECT * FROM submissions WHERE id = ?').get(Number(req.params.id));
+    if (!row) return res.status(404).json({ error: 'Data tidak ditemukan.' });
+    if (row.status !== 'rejected') return res.status(400).json({ error: 'Notifikasi hanya untuk data yang ditolak.' });
+    res.json({ ok: true, notif: await notifyRejected(row) });
+  } catch (e) { next(e); }
 });
 
 app.delete('/api/admin/item/:id', requireAdmin, (req, res) => {

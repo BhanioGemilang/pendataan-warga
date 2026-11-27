@@ -1,0 +1,16 @@
+# Rahasia — JANGAN di-upload
+.env
+.env.*
+!.env.example
+
+# Database & foto user
+data/
+
+# Dependensi (dipasang ulang dengan npm install)
+node_modules/
+
+# Lain-lain
+*.log
+.DS_Store
+Thumbs.db
+.claude/

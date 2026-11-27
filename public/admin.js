@@ -14,11 +14,17 @@
   let rows = [];
   const kat = () => KAT.find((k) => k.key === tab);
 
-  function toast(msg) {
+  function toast(msg, ms = 2200) {
     const t = document.createElement('div');
     t.className = 'toast'; t.textContent = msg;
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 2200);
+    setTimeout(() => t.remove(), ms);
+  }
+  function notifToast(prefix, n) {
+    if (!n) return toast(prefix);
+    if (n.sent && n.via === 'dm') return toast(`${prefix} · DM penolakan terkirim ke user`, 3500);
+    if (n.sent) return toast(`${prefix} · DM user tertutup, notifikasi dikirim ke channel`, 4500);
+    toast(`${prefix} · Notifikasi Discord GAGAL: ${n.reason}`, 6000);
   }
   async function api(url, opts = {}) {
     if (opts.json !== undefined) {
@@ -112,6 +118,7 @@
       ['Catatan', (r) => `<span class="hint">${esc(r.catatan || '')}</span>`],
       ['', (r) => `<div class="actions">
         <button class="btn ghost sm" data-note="${r.id}" title="Catatan untuk user">📝</button>
+        ${r.status === 'rejected' ? `<button class="btn ghost sm" data-notify="${r.id}" title="Kirim ulang notifikasi penolakan ke Discord user">🔔</button>` : ''}
         <button class="btn ghost sm" data-copy="${r.id}" title="Salin format laporan">📋</button>
         <button class="btn danger sm" data-del="${r.id}" title="Hapus">🗑</button></div>`],
     ];
@@ -170,9 +177,17 @@
   document.addEventListener('change', async (e) => {
     const sel = e.target.closest('[data-status]');
     if (!sel) return;
+    const r = rows.find((x) => String(x.id) === sel.dataset.status);
+    const body = { status: sel.value };
+    if (sel.value === 'rejected') {
+      const alasan = prompt('Alasan penolakan (dikirim ke DM Discord user & terlihat di riwayatnya):', r?.catatan || '');
+      if (alasan === null) { if (r) sel.value = r.status; return; }
+      body.catatan = alasan;
+    }
+    sel.disabled = true;
     try {
-      await api(`/api/admin/item/${sel.dataset.status}`, { method: 'PATCH', json: { status: sel.value } });
-      toast('Status diperbarui');
+      const res = await api(`/api/admin/item/${sel.dataset.status}`, { method: 'PATCH', json: body });
+      notifToast('Status diperbarui', res.notif);
       refresh();
     } catch (err) { toast(err.message); loadTable(); }
   });
@@ -208,6 +223,16 @@
       if (catatan === null) return;
       try { await api(`/api/admin/item/${r.id}`, { method: 'PATCH', json: { status: r.status, catatan } }); toast('Catatan disimpan'); loadTable(); }
       catch (err) { toast(err.message); }
+      return;
+    }
+
+    const ntf = t.closest('[data-notify]');
+    if (ntf) {
+      if (!confirm(`Kirim ulang notifikasi penolakan data #${ntf.dataset.notify} ke Discord user?`)) return;
+      ntf.disabled = true;
+      try { const res = await api(`/api/admin/item/${ntf.dataset.notify}/notify`, { method: 'POST' }); notifToast('Selesai', res.notif); }
+      catch (err) { toast(err.message); }
+      finally { ntf.disabled = false; }
       return;
     }
 
