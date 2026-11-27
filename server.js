@@ -53,6 +53,7 @@ const KATEGORI = {
     label: 'Pendataan Ulang Rumah',
     short: 'Rumah',
     icon: '🏠',
+    color: '#34d399',
     fields: [
       { key: 'jenis_rumah', label: 'Jenis Rumah', type: 'select', options: JENIS_RUMAH },
       { key: 'nomor_rumah', label: 'Nomor Rumah', placeholder: 'Contoh: 1234 / A1', max: 16, pattern: '^[A-Za-z0-9-]+$', patternMsg: 'Nomor rumah hanya boleh huruf/angka (contoh: 1234 atau A1).' },
@@ -68,6 +69,7 @@ const KATEGORI = {
     label: 'Kendaraan One and Only',
     short: 'Kendaraan',
     icon: '🚗',
+    color: '#e879f9',
     fields: [{ key: 'merk_mobil', label: 'Merk Mobil', placeholder: 'Contoh: Nissan GT-R R35', max: 64 }],
     photos: [],
     pengumuman: 'Bagi kalian yang memiliki kendaraan One and Only, segera lakukan pendataan ulang agar kendaraan tidak dinonaktifkan dari server.',
@@ -76,6 +78,7 @@ const KATEGORI = {
     label: 'Ped Custom',
     short: 'Ped Custom',
     icon: '🧍',
+    color: '#38bdf8',
     fields: [{ key: 'nama_ped', label: 'Nama Ped', placeholder: 'Nama ped custom kamu', max: 64 }],
     photos: [],
     pengumuman: 'Bagi kalian yang memiliki Ped Custom, segera lakukan pendataan ulang agar Ped kalian tidak dinonaktifkan dari server.',
@@ -84,6 +87,7 @@ const KATEGORI = {
     label: 'Custom Head / Half Ped',
     short: 'Head / Half Ped',
     icon: '🎭',
+    color: '#818cf8',
     fields: [],
     photos: [],
     pengumuman: 'Maintenance bulanan bagi kalian yang memiliki Custom Head atau Half Ped. Segera lakukan maintenance agar Custom Head / Half Ped kalian tidak dinonaktifkan dari server.',
@@ -148,7 +152,7 @@ function kategoriPublic() {
     const k = KATEGORI[key];
     const s = getSetting(key);
     return {
-      key, label: k.label, short: k.short, icon: k.icon, fields: k.fields, photos: k.photos,
+      key, label: k.label, short: k.short, icon: k.icon, color: k.color || '#22c3f3', fields: k.fields, photos: k.photos,
       pengumuman: s.pengumuman || '', periode: s.periode || defaultPeriode(),
       mulai: s.mulai, selesai: s.selesai, aktif: !!s.aktif, state: openState(s),
     };
@@ -285,6 +289,7 @@ app.get('/api/me', (req, res) => {
     kategori: u ? kategoriPublic() : [],
     maxUploadMb: MAX_UPLOAD_MB,
     devLogin: DEV_LOGIN,
+    dmNotif: !!BOT_TOKEN,
   });
 });
 

@@ -11,6 +11,8 @@ Aplikasi web form pendataan dengan login Discord, dashboard admin untuk monitori
   | 🚗 Kendaraan One and Only | Citizen ID, Nama IC, Merk Mobil |
   | 🧍 Ped Custom | Citizen ID, Nama IC, Nama Ped |
   | 🎭 Custom Head / Half Ped (maintenance bulanan) | Citizen ID, Nama IC |
+- Setelah login, user **memilih dulu pendataan apa** yang mau diisi (kartu per kategori: status dibuka/ditutup, periode, dan status data terakhirnya), lalu masuk ke form. Ada menu **Riwayat Saya** dengan tanda jika ada data yang ditolak.
+- Tampilan gelap dengan aksen cyan, responsif untuk HP. Warna & ikon kategori diatur lewat `color` di objek `KATEGORI`.
 - Form rumah menampilkan **contoh foto yang benar** (folder `public/contoh/`), upload bisa klik, drag & drop, atau Ctrl+V.
 - **Preview laporan** live dengan format seperti template Discord.
 - **Periode pendataan per kategori**: admin atur nama periode, tanggal mulai & berakhir (WIB), dan teks pengumuman. Di luar periode form otomatis tertutup.

@@ -6,11 +6,27 @@
   const fmtUtc = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('id-ID', { timeZone: TZ, dateStyle: 'medium', timeStyle: 'short' });
   const fmtIso = (s) => new Date(s).toLocaleString('id-ID', { timeZone: TZ, day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const STATUS_LABEL = { pending: '⏳ Menunggu', verified: '✅ Terverifikasi', rejected: '❌ Ditolak' };
-  const STATE_LABEL = { open: 'Dibuka', upcoming: 'Belum dibuka', ended: 'Sudah berakhir', closed: 'Ditutup' };
+  const STATE_LABEL = { open: 'Dibuka', upcoming: 'Segera', ended: 'Berakhir', closed: 'Ditutup' };
+  const STATE_TEXT = { open: 'dibuka', upcoming: 'belum dibuka', ended: 'sudah berakhir', closed: 'sedang ditutup' };
+
+  // Ikon garis per kategori (kategori baru tanpa ikon di sini memakai emoji dari server)
+  const ICONS = {
+    rumah: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+    kendaraan: '<path d="M5 17H4a1 1 0 0 1-1-1v-4l2.2-5.1A2 2 0 0 1 7 5.7h10a2 2 0 0 1 1.8 1.2L21 12v4a1 1 0 0 1-1 1h-1"/><path d="M3 12h18"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9.5 17h5"/>',
+    ped: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>',
+    halfped: '<circle cx="12" cy="10" r="7"/><path d="M9.5 9h.01M14.5 9h.01"/><path d="M9.3 12.8a3.8 3.8 0 0 0 5.4 0"/><path d="M8 21h8"/>',
+  };
+  const SVG = (inner, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  const icon = (k) => (ICONS[k.key] ? SVG(ICONS[k.key]) : `<span>${esc(k.icon)}</span>`);
+  const ARROW = SVG('<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>', 2.2);
+  const CHEVRON = SVG('<path d="m9 18 6-6-6-6"/>', 2.2);
+  const CHECK = SVG('<path d="M20 6 9 17l-5-5"/>', 2.4);
 
   let ME = null;
+  let MY = [];
   let current = null;
 
+  const kat = (key) => ME.kategori.find((x) => x.key === key);
   function periodText(k) {
     if (k.mulai && k.selesai) return `${fmtIso(k.mulai)} — ${fmtIso(k.selesai)} WIB`;
     if (k.selesai) return `Berakhir ${fmtIso(k.selesai)} WIB`;
@@ -21,10 +37,17 @@
     if (k.state !== 'open' || !k.selesai) return '';
     const ms = Date.parse(k.selesai) - Date.now();
     const d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4);
-    return `Sisa waktu: ${d ? d + ' hari ' : ''}${h} jam ${m} menit`;
+    return `Sisa ${d ? d + ' hari ' : ''}${h} jam ${m} menit`;
   }
   const stateChip = (k) => `<span class="chip ${k.state}">${STATE_LABEL[k.state]}</span>`;
+  function isiText(k) {
+    const parts = ['Citizen ID', 'Nama IC', ...k.fields.map((f) => f.label)];
+    let t = parts.join(', ');
+    if (k.photos.length) t += ` + ${k.photos.length} foto`;
+    return t;
+  }
 
+  // ───────── Init & routing ─────────
   async function init() {
     ME = await fetch('/api/me').then((r) => r.json());
     document.title = ME.appName;
@@ -46,25 +69,76 @@
     $('#uAvatar').src = ME.user.avatarUrl;
     $('#uName').textContent = ME.user.name;
     $('#uUser').textContent = '@' + ME.user.username;
+    $('#helloName').textContent = ME.user.name;
     if (ME.isAdmin) $('#adminLink').classList.remove('hidden');
 
-    renderCards();
-    const first = ME.kategori.find((k) => k.state === 'open') || ME.kategori[0];
-    if (first) openForm(first.key, false);
-    loadHistory();
+    route();
+    window.addEventListener('hashchange', route);
   }
 
-  function renderCards() {
-    $('#katGrid').innerHTML = ME.kategori.map((k) => `
-      <button class="kat-card ${current === k.key ? 'active' : ''}" data-kat="${k.key}">
-        <div class="kat-top"><span class="kat-icon">${k.icon}</span>${stateChip(k)}</div>
-        <div class="kat-name">${esc(k.label)}</div>
-        <div class="kat-meta">${esc(k.periode)}</div>
-        <div class="kat-meta">${esc(periodText(k))}</div>
-      </button>`).join('');
+  function route() {
+    const [view, key] = location.hash.replace(/^#\/?/, '').split('/');
+    if (view === 'form' && kat(key)) show('form', key);
+    else if (view === 'riwayat') show('riwayat');
+    else show('pilih');
   }
 
-  // ───────── Form dinamis ─────────
+  function show(view, key) {
+    $('#viewPick').classList.toggle('hidden', view !== 'pilih');
+    $('#viewForm').classList.toggle('hidden', view !== 'form');
+    $('#viewHist').classList.toggle('hidden', view !== 'riwayat');
+    $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (view === 'form' ? 'pilih' : view)));
+    if (view === 'pilih') renderPicker();
+    if (view === 'form') openForm(key);
+    if (view === 'riwayat') renderHistory();
+    window.scrollTo({ top: 0 });
+    // Tampilkan dulu dari cache, lalu ambil status terbaru dari server
+    loadMy().then(() => { if (view === 'pilih') renderPicker(); else if (view === 'riwayat') renderHistory(); });
+  }
+
+  async function loadMy() {
+    const r = await fetch('/api/my');
+    if (r.status === 401) return location.reload();
+    MY = r.ok ? await r.json() : [];
+    const rejected = MY.filter((x) => x.status === 'rejected').length;
+    $('#histBadge').textContent = rejected;
+    $('#histBadge').classList.toggle('hidden', !rejected);
+  }
+
+  // ───────── Layar pilih pendataan ─────────
+  function renderPicker() {
+    const order = { open: 0, upcoming: 1, ended: 2, closed: 3 };
+    const list = [...ME.kategori].sort((a, b) => order[a.state] - order[b.state]);
+    $('#pickGrid').innerHTML = list.map((k) => {
+      const mine = MY.filter((x) => x.kategori === k.key);
+      const last = mine[0];
+      const open = k.state === 'open';
+      return `<a class="pick-card ${k.state}" href="#/form/${k.key}" style="--c:${esc(k.color)}">
+        <div class="pick-top"><span class="pick-icon" style="--c:${esc(k.color)}">${icon(k)}</span>${stateChip(k)}</div>
+        <div>
+          <div class="pick-name">${esc(k.label)}</div>
+          <div class="pick-desc">Isi: ${esc(isiText(k))}</div>
+        </div>
+        <div class="pick-meta">
+          <span>Periode <b>${esc(k.periode)}</b></span>
+          <span>${esc(remaining(k) || periodText(k))}</span>
+        </div>
+        ${last ? `<div class="pick-mine">Kamu sudah kirim ${mine.length} data · terakhir <span class="badge ${esc(last.status)}">${STATUS_LABEL[last.status]}</span></div>` : ''}
+        <div class="pick-cta">${open ? 'Isi pendataan' : 'Lihat detail'} ${ARROW}</div>
+      </a>`;
+    }).join('');
+  }
+
+  // ───────── Layar form ─────────
+  function renderSide() {
+    $('#sideMenu').innerHTML = '<div class="side-title">Kategori Pendataan</div>' + ME.kategori.map((k) => `
+      <a class="side-item ${k.key === current ? 'active' : ''}" href="#/form/${k.key}" style="--c:${esc(k.color)}">
+        ${ICONS[k.key] ? SVG(ICONS[k.key], 2) : `<span>${esc(k.icon)}</span>`}
+        <span class="si-label">${esc(k.short)}</span>
+        <span class="si-end">${k.key === current ? CHEVRON : `<span class="dot ${k.state === 'open' ? 'open' : ''}" title="${STATE_LABEL[k.state]}"></span>`}</span>
+      </a>`).join('');
+  }
+
   function fieldHtml(f, full) {
     const cls = full ? ' class="full"' : '';
     if (f.options) {
@@ -98,18 +172,20 @@
     </div>`;
   }
 
-  function openForm(key, scroll = true) {
-    const k = ME.kategori.find((x) => x.key === key);
+  function openForm(key) {
+    const k = kat(key);
     if (!k) return;
     current = key;
-    renderCards();
-    const card = $('#formCard');
-    card.classList.remove('hidden');
-    $('#formTitle').textContent = `${k.icon} ${k.label}`;
+    renderSide();
+    $('#formIcon').innerHTML = icon(k);
+    $('#formIcon').style.setProperty('--c', k.color);
+    $('#formTitle').textContent = k.label;
     $('#formPeriod').textContent = `Periode ${k.periode} · ${periodText(k)}${remaining(k) ? ' · ' + remaining(k) : ''}`;
     $('#formState').innerHTML = stateChip(k);
     $('#formAnnouncement').innerHTML = k.pengumuman ? esc(k.pengumuman).replace(/\n/g, '<br>') : '';
     $('#formAnnouncement').classList.toggle('hidden', !k.pengumuman);
+    $('#formDone').classList.add('hidden');
+    $('#form').classList.remove('hidden');
     hideAlert();
 
     const f = k.fields;
@@ -128,18 +204,36 @@
       </div>
       <div class="full">
         ${open
-          ? `<button class="btn block lg" type="submit">Kirim ${esc(k.short)}</button>`
-          : `<div class="alert err" style="margin:0">Pendataan ${esc(k.label)} ${STATE_LABEL[k.state].toLowerCase()}. Form tidak dapat diisi saat ini.</div>`}
+          ? `<button class="btn cta block lg" type="submit">Kirim Pendataan ${esc(k.short)}</button>`
+          : `<div class="alert err" style="margin:0">Pendataan ${esc(k.label)} ${STATE_TEXT[k.state]}. Form tidak dapat diisi saat ini.</div>`}
       </div>`;
     if (!open) $$('#form input, #form select').forEach((el) => (el.disabled = true));
 
     setupPhotos();
     updatePreview();
-    if (scroll) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function showDone(k, id) {
+    $('#form').classList.add('hidden');
+    $('#formAnnouncement').classList.add('hidden');
+    hideAlert();
+    $('#formDone').innerHTML = `
+      <div class="done-icon">${CHECK}</div>
+      <h3>Data berhasil dikirim!</h3>
+      <p>Pendataan <b>${esc(k.label)}</b> kamu tercatat dengan nomor <b>#${id}</b> dan sedang menunggu pemeriksaan admin.
+        ${ME.dmNotif ? 'Kamu akan mendapat <b>DM Discord</b> saat datamu diterima atau ditolak.' : 'Cek statusnya secara berkala di Riwayat Saya.'}</p>
+      <div class="done-actions">
+        <a class="btn cta" href="#/riwayat">Lihat Riwayat Saya</a>
+        <a class="btn ghost" href="#/">Pendataan lain</a>
+        <button class="btn ghost" type="button" data-again>Kirim data ${esc(k.short)} lagi</button>
+      </div>`;
+    $('#formDone').classList.remove('hidden');
+    $('#formCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function updatePreview() {
-    const k = ME.kategori.find((x) => x.key === current);
+    const k = kat(current);
+    if (!k || !$('#tplPreview')) return;
     const lines = $$('#form [data-tpl]').map((el) => [el.dataset.tpl, el.value.trim()]);
     k.photos.forEach((p) => {
       const has = $(`#form input[name="${p.key}"]`)?.files.length;
@@ -173,6 +267,7 @@
   }
   let lastHover = null;
   document.addEventListener('paste', (ev) => {
+    if ($('#viewForm').classList.contains('hidden') || $('#form').classList.contains('hidden')) return;
     const f = [...(ev.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
     if (!f) return;
     const drops = $$('#form [data-drop]');
@@ -195,7 +290,7 @@
   $('#form').addEventListener('submit', async (e) => {
     e.preventDefault();
     hideAlert();
-    const k = ME.kategori.find((x) => x.key === current);
+    const k = kat(current);
     const fd = new FormData(e.target);
     const required = [['citizen_id', 'Citizen ID'], ['nama_ic', 'Nama IC'], ...k.fields.map((f) => [f.key, f.label])];
     for (const [key, label] of required) if (!String(fd.get(key) || '').trim()) return showAlert('err', `${label} wajib diisi.`);
@@ -209,9 +304,8 @@
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) return location.reload();
       if (!r.ok) throw new Error(j.error || 'Gagal mengirim data.');
-      openForm(k.key, false);
-      showAlert('ok', `✅ Data berhasil dikirim (#${j.id})! Silakan cek kembali statusnya di Riwayat Pendataan.`);
-      loadHistory();
+      await loadMy();
+      showDone(k, j.id);
     } catch (err) {
       showAlert('err', err.message);
     } finally {
@@ -220,27 +314,32 @@
   });
 
   // ───────── Riwayat ─────────
-  async function loadHistory() {
-    const r = await fetch('/api/my');
-    if (!r.ok) return;
-    const items = await r.json();
+  function renderHistory() {
     const ul = $('#history');
-    if (!items.length) { ul.innerHTML = '<li class="empty">Belum ada data yang dikirim.</li>'; return; }
-    ul.innerHTML = items.map((x) => {
-      const k = ME.kategori.find((c) => c.key === x.kategori) || { icon: '📄', label: x.kategori, fields: [], photos: [], state: 'closed' };
+    if (!MY.length) {
+      ul.innerHTML = `<li class="empty-card" style="display:block"><p>Kamu belum mengirim data pendataan apa pun.</p><a class="btn cta" href="#/">Mulai pendataan</a></li>`;
+      return;
+    }
+    ul.innerHTML = MY.map((x) => {
+      const k = kat(x.kategori) || { key: x.kategori, icon: '📄', label: x.kategori, color: '#22c3f3', fields: [], photos: [], state: 'closed' };
       const detail = k.fields.map((f) => esc(x.data[f.key])).join(' · ');
       const fotos = k.photos.filter((p) => x.fotos[p.key])
         .map((p) => `<a href="#" data-zoom="/foto/${esc(x.fotos[p.key])}">${p.key === 'foto_playtime' ? 'foto keaktifan' : 'foto rumah'}</a>`).join(' · ');
       const canCancel = x.status === 'pending' && k.state === 'open';
-      return `<li>
-        <div>
-          <div class="t">${k.icon} ${esc(k.label)} <span class="m">#${x.id}</span></div>
-          <div class="m">CID ${esc(x.citizen_id)} · ${esc(x.nama_ic)}${detail ? ' · ' + detail : ''}</div>
-          <div class="m">Periode ${esc(x.periode)} · ${fmtUtc(x.created_at)}${fotos ? ' · ' + fotos : ''}</div>
-          ${x.catatan ? `<div class="m note">📝 Catatan admin: ${esc(x.catatan)}</div>` : ''}
+      const canResend = x.status === 'rejected' && k.state === 'open';
+      return `<li class="${esc(x.status)}">
+        <div class="h-main">
+          <span class="pick-icon" style="--c:${esc(k.color)}">${icon(k)}</span>
+          <div style="min-width:0">
+            <div class="t">${esc(k.label)} <span class="m">#${x.id}</span></div>
+            <div class="m">CID ${esc(x.citizen_id)} · ${esc(x.nama_ic)}${detail ? ' · ' + detail : ''}</div>
+            <div class="m">Periode ${esc(x.periode)} · ${fmtUtc(x.created_at)}${fotos ? ' · ' + fotos : ''}</div>
+            ${x.catatan ? `<div class="note">📝 ${x.status === 'rejected' ? 'Alasan ditolak' : 'Catatan admin'}: ${esc(x.catatan)}</div>` : ''}
+          </div>
         </div>
         <div class="hist-side">
           <span class="badge ${esc(x.status)}">${STATUS_LABEL[x.status] || esc(x.status)}</span>
+          ${canResend ? `<a class="btn sm" href="#/form/${esc(k.key)}">Perbaiki &amp; kirim ulang</a>` : ''}
           ${canCancel ? `<button class="btn ghost sm" data-cancel="${x.id}">Batalkan</button>` : ''}
         </div>
       </li>`;
@@ -249,8 +348,9 @@
 
   // ───────── Event global ─────────
   document.addEventListener('click', async (e) => {
-    const card = e.target.closest('[data-kat]');
-    if (card) return openForm(card.dataset.kat);
+    if (e.target.closest('[data-again]')) { openForm(current); return; }
+    const si = e.target.closest('.side-item');
+    if (si && si.getAttribute('href') === location.hash) { e.preventDefault(); openForm(current); return; }
 
     const z = e.target.closest('[data-zoom]');
     if (z) { e.preventDefault(); $('#modalImg').src = z.dataset.zoom; $('#modal').classList.remove('hidden'); return; }
@@ -262,7 +362,8 @@
       const r = await fetch(`/api/my/${c.dataset.cancel}`, { method: 'DELETE' });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) alert(j.error || 'Gagal membatalkan.');
-      loadHistory();
+      await loadMy();
+      renderHistory();
     }
   });
   document.addEventListener('keydown', (e) => e.key === 'Escape' && $('#modal').classList.add('hidden'));

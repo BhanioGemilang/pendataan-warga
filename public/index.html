@@ -3,57 +3,101 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#080a15" />
   <title>Pendataan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <!-- ========== LOGIN ========== -->
   <div id="loginView" class="login-wrap hidden">
-    <div class="card login-card">
-      <div style="font-size:42px">📋</div>
+    <div class="login-card">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17.5" rx="2.5"/><path d="M9 3.5h6v3H9z"/><path d="m9 13.5 2 2 4-4"/></svg>
+      </div>
+      <div class="eyebrow">Portal Pendataan Warga</div>
       <h1 data-appname>Pendataan</h1>
-      <p>Login menggunakan akun Discord kamu untuk melakukan pendataan Rumah, Kendaraan One and Only, Ped Custom, dan Custom Head / Half Ped.</p>
+      <p>Login dengan akun Discord kamu, lalu pilih pendataan yang ingin kamu isi.</p>
+      <div class="login-cats">
+        <span style="--c:#34d399">Rumah</span>
+        <span style="--c:#e879f9">Kendaraan One and Only</span>
+        <span style="--c:#38bdf8">Ped Custom</span>
+        <span style="--c:#818cf8">Custom Head / Half Ped</span>
+      </div>
       <div id="loginError" class="alert err hidden"></div>
-      <a class="btn lg block" href="/auth/discord">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.7ZM8.5 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>
+      <a class="btn cta lg block" href="/auth/discord">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.7ZM8.5 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>
         Login dengan Discord
       </a>
       <a id="devLoginBtn" class="btn ghost block hidden" style="margin-top:10px" href="/auth/dev">Dev Login (testing lokal)</a>
+      <div class="login-foot">Kami hanya membaca profil dasar Discord kamu (username &amp; ID).</div>
     </div>
   </div>
 
   <!-- ========== APP ========== -->
   <div id="appView" class="hidden">
     <header class="topbar">
-      <div class="brand">📋 <span data-appname>Pendataan</span></div>
+      <a class="brand" href="#/">
+        <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17.5" rx="2.5"/><path d="M9 3.5h6v3H9z"/><path d="m9 13.5 2 2 4-4"/></svg></span>
+        <span data-appname>Pendataan</span>
+      </a>
+      <nav class="nav-pills" aria-label="Menu utama">
+        <a class="pill" href="#/" data-nav="pilih">Pendataan</a>
+        <a class="pill" href="#/riwayat" data-nav="riwayat">Riwayat Saya <span class="pill-count hidden" id="histBadge" title="Data ditolak"></span></a>
+        <a class="pill hidden" id="adminLink" href="/admin">Admin</a>
+      </nav>
       <div class="user-chip">
-        <a id="adminLink" class="btn sm hidden" href="/admin">Dashboard Admin</a>
-        <img id="uAvatar" alt="" />
         <div class="uinfo"><b id="uName"></b><span class="uname" id="uUser"></span></div>
-        <a class="btn ghost sm" href="/auth/logout">Logout</a>
+        <img id="uAvatar" alt="" />
+        <a class="icon-btn" href="/auth/logout" title="Logout" aria-label="Logout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        </a>
       </div>
     </header>
 
     <main class="container">
-      <h2 class="section-title">📢 Pendataan yang Tersedia</h2>
-      <div class="kat-grid" id="katGrid"></div>
-
-      <section id="formCard" class="card hidden">
-        <div class="form-head">
-          <div>
-            <h2 id="formTitle"></h2>
-            <div id="formPeriod" class="sub"></div>
-          </div>
-          <span id="formState"></span>
+      <!-- Pilih pendataan (layar pertama setelah login) -->
+      <section id="viewPick" class="view hidden">
+        <div class="hero">
+          <div class="eyebrow">Halo, <span id="helloName"></span> 👋</div>
+          <h1>Mau melakukan <span class="accent">pendataan apa</span> hari ini?</h1>
+          <p>Pilih salah satu kategori di bawah ini. Pastikan data yang kamu isi sesuai dengan yang ada di kota.</p>
         </div>
-        <div id="formAnnouncement" class="announce"></div>
-        <div class="alert hidden" data-alert></div>
-        <form id="form" class="grid" novalidate></form>
+        <div class="pick-grid" id="pickGrid"></div>
       </section>
 
-      <section class="card">
-        <h2>🗂️ Riwayat Pendataan Saya</h2>
-        <p class="sub">Cek kembali status data kamu. Data yang sudah diverifikasi admin ditandai ✅.</p>
+      <!-- Form pendataan -->
+      <section id="viewForm" class="view hidden">
+        <a class="back-link" href="#/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          Pilih pendataan lain
+        </a>
+        <div class="layout">
+          <aside class="side-menu" id="sideMenu" aria-label="Kategori pendataan"></aside>
+          <section id="formCard" class="card">
+            <div class="form-head">
+              <div class="form-title">
+                <span class="pick-icon" id="formIcon"></span>
+                <div><h2 id="formTitle"></h2><div id="formPeriod" class="sub"></div></div>
+              </div>
+              <span id="formState"></span>
+            </div>
+            <div id="formAnnouncement" class="announce"></div>
+            <div class="alert hidden" data-alert></div>
+            <form id="form" class="grid" novalidate></form>
+            <div id="formDone" class="done hidden"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- Riwayat -->
+      <section id="viewHist" class="view hidden">
+        <div class="hero small">
+          <h1>Riwayat Pendataan Saya</h1>
+          <p>Cek status data yang sudah kamu kirim. Data yang ditolak bisa diperbaiki dan dikirim ulang selama pendataan masih dibuka.</p>
+        </div>
         <ul class="hist" id="history"></ul>
       </section>
     </main>
