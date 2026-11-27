@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard Admin</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🛡️ <span id="appName">Admin</span></div>
+    <div class="user-chip">
+      <a class="btn ghost sm" href="/">← Form</a>
+      <a class="btn ok sm" href="/admin/export.xlsx" title="Semua kategori, semua periode">⬇ Export Semua</a>
+      <img id="uAvatar" alt="" />
+      <div class="uinfo"><b id="uName"></b><span class="uname" id="uUser"></span></div>
+      <a class="btn ghost sm" href="/auth/logout">Logout</a>
+    </div>
+  </header>
+
+  <main class="container wide">
+    <div class="stats" id="stats"></div>
+
+    <div class="tabs" id="tabs"></div>
+
+    <div class="kat-info" id="katInfo"></div>
+
+    <div class="toolbar">
+      <input type="text" id="q" placeholder="Cari Citizen ID, Nama IC, data, Discord..." />
+      <select id="status">
+        <option value="">Semua status</option>
+        <option value="pending">⏳ Menunggu</option>
+        <option value="verified">✅ Terverifikasi</option>
+        <option value="rejected">❌ Ditolak</option>
+      </select>
+      <select id="periode"><option value="">Semua periode</option></select>
+      <button class="btn ghost" id="refresh">↻ Refresh</button>
+      <span class="hint" id="lastUpdate" style="margin:0"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- Modal foto -->
+  <div id="modal" class="modal hidden"><img id="modalImg" alt="" /></div>
+
+  <!-- Modal pengaturan periode -->
+  <div id="setModal" class="modal form-modal hidden">
+    <form class="modal-box" id="setForm">
+      <h3 id="setTitle">Pengaturan</h3>
+      <div class="grid">
+        <div class="full">
+          <label class="switch"><input type="checkbox" name="aktif" /> Pendataan aktif (form bisa diisi)</label>
+          <div class="hint">Jika dimatikan, form langsung ditutup walaupun masih dalam periode.</div>
+        </div>
+        <div class="full">
+          <label>Nama Periode</label>
+          <input type="text" name="periode" maxlength="64" placeholder="Contoh: Oktober 2026" />
+          <div class="hint">Disimpan di setiap data, untuk memisahkan pendataan bulan/gelombang berbeda. Kosong = bulan berjalan otomatis.</div>
+        </div>
+        <div>
+          <label>Mulai (WIB)</label>
+          <input type="datetime-local" name="mulai" />
+        </div>
+        <div>
+          <label>Berakhir (WIB)</label>
+          <input type="datetime-local" name="selesai" />
+        </div>
+        <div class="full hint" style="margin-top:-8px">Kosongkan jika tanpa batas waktu. Contoh: berakhir 6 Okt 2026 00:00 = “berakhir pukul 00.00 WIB tanggal 5 Okt”.</div>
+        <div class="full">
+          <label>Pengumuman (tampil di atas form)</label>
+          <textarea name="pengumuman" rows="5" maxlength="2000"></textarea>
+        </div>
+        <div class="full" style="display:flex;gap:10px;justify-content:flex-end">
+          <button type="button" class="btn ghost" id="setCancel">Batal</button>
+          <button type="submit" class="btn">Simpan</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

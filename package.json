@@ -1,0 +1,21 @@
+{
+  "name": "pendataan-rumah-ped",
+  "version": "1.0.0",
+  "description": "Form pendataan Rumah & Ped/Halfped dengan login Discord, dashboard admin, dan export Excel",
+  "main": "server.js",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server.js"
+  },
+  "dependencies": {
+    "cookie-session": "^2.1.0",
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "multer": "^2.0.2"
+  }
+}
