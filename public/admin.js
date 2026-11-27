@@ -22,7 +22,7 @@
   }
   function notifToast(prefix, n) {
     if (!n) return toast(prefix);
-    if (n.sent && n.via === 'dm') return toast(`${prefix} · DM penolakan terkirim ke user`, 3500);
+    if (n.sent && n.via === 'dm') return toast(`${prefix} · DM notifikasi terkirim ke user`, 3500);
     if (n.sent) return toast(`${prefix} · DM user tertutup, notifikasi dikirim ke channel`, 4500);
     toast(`${prefix} · Notifikasi Discord GAGAL: ${n.reason}`, 6000);
   }
@@ -118,7 +118,7 @@
       ['Catatan', (r) => `<span class="hint">${esc(r.catatan || '')}</span>`],
       ['', (r) => `<div class="actions">
         <button class="btn ghost sm" data-note="${r.id}" title="Catatan untuk user">📝</button>
-        ${r.status === 'rejected' ? `<button class="btn ghost sm" data-notify="${r.id}" title="Kirim ulang notifikasi penolakan ke Discord user">🔔</button>` : ''}
+        ${r.status !== 'pending' ? `<button class="btn ghost sm" data-notify="${r.id}" title="Kirim ulang notifikasi status ke Discord user">🔔</button>` : ''}
         <button class="btn ghost sm" data-copy="${r.id}" title="Salin format laporan">📋</button>
         <button class="btn danger sm" data-del="${r.id}" title="Hapus">🗑</button></div>`],
     ];
@@ -228,7 +228,7 @@
 
     const ntf = t.closest('[data-notify]');
     if (ntf) {
-      if (!confirm(`Kirim ulang notifikasi penolakan data #${ntf.dataset.notify} ke Discord user?`)) return;
+      if (!confirm(`Kirim ulang notifikasi status data #${ntf.dataset.notify} ke Discord user?`)) return;
       ntf.disabled = true;
       try { const res = await api(`/api/admin/item/${ntf.dataset.notify}/notify`, { method: 'POST' }); notifToast('Selesai', res.notif); }
       catch (err) { toast(err.message); }

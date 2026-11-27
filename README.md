@@ -20,7 +20,7 @@ Aplikasi web form pendataan dengan login Discord, dashboard admin untuk monitori
 - **Dashboard Admin** (`/admin`): statistik per kategori, pencarian, filter status & periode, lihat foto, ubah status, catatan, salin format laporan, hapus, auto-refresh 30 detik.
 - **Export Excel** semua kategori (1 sheet per kategori) atau per kategori/periode, lengkap dengan data Discord & link foto.
 - Opsional: **notifikasi ke channel Discord** (webhook) setiap ada data baru beserta fotonya.
-- Opsional: **DM Discord otomatis ke user saat datanya ditolak** admin, berisi data yang ditolak + alasan penolakan (butuh Bot Discord, lihat langkah 1b). Admin bisa kirim ulang lewat tombol 🔔.
+- Opsional: **DM Discord otomatis ke user saat datanya diverifikasi ✅ atau ditolak ❌** admin. DM penolakan berisi data + alasan penolakan (butuh Bot Discord, lihat langkah 1b). Admin bisa kirim ulang lewat tombol 🔔.
 
 Data disimpan di folder `data/` → `database.sqlite` dan `uploads/` (foto).
 
@@ -45,8 +45,9 @@ Login OAuth tidak bisa mengirim DM, jadi dipakai **bot** (boleh di aplikasi Disc
    Untuk user yang DM-nya tertutup, isi `DISCORD_REJECT_CHANNEL_ID` (ID channel) — bot akan mention user di channel itu
    (hanya alasan penolakan, tanpa Citizen ID/data lain).
 
-Cara pakai: di dashboard admin ubah status ke **❌ Ditolak** → isi alasan → DM otomatis terkirim, dan admin melihat apakah DM berhasil.
-DM hanya dikirim saat status *berubah* menjadi Ditolak. Untuk mengirim ulang, klik tombol 🔔 di baris data tersebut.
+Cara pakai: di dashboard admin ubah status ke **✅ Verified** (DM langsung terkirim) atau **❌ Ditolak** (isi alasan dulu, lalu DM terkirim). Admin melihat apakah DM berhasil.
+DM hanya dikirim saat status *berubah* menjadi Verified / Ditolak. Untuk mengirim ulang, klik tombol 🔔 di baris data tersebut.
+Channel cadangan (`DISCORD_REJECT_CHANNEL_ID`) hanya dipakai untuk penolakan.
 
 ## 2. Konfigurasi
 Salin `.env.example` menjadi `.env`, lalu isi:
@@ -60,7 +61,7 @@ Salin `.env.example` menjadi `.env`, lalu isi:
 | `ADMIN_DISCORD_IDS` | ID Discord admin, pisahkan dengan koma |
 | `REQUIRED_GUILD_ID` | *(opsional)* ID server Discord; hanya member server ini yang boleh login |
 | `DISCORD_WEBHOOK_URL` | *(opsional)* webhook channel untuk notifikasi data baru |
-| `DISCORD_BOT_TOKEN` | *(opsional)* token bot untuk DM user saat datanya ditolak (langkah 1b) |
+| `DISCORD_BOT_TOKEN` | *(opsional)* token bot untuk DM user saat datanya diverifikasi / ditolak (langkah 1b) |
 | `DISCORD_REJECT_CHANNEL_ID` | *(opsional)* channel cadangan jika DM user tertutup |
 
 Buat `SESSION_SECRET` acak cepat:
